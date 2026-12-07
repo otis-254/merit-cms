@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import AOS from "aos";
 import "aos/dist/aos.css";
 import { supabase, supabaseConfigMissing } from "./lib/supabase";
@@ -903,6 +903,7 @@ function Workspace({
   action: string;
   children: React.ReactNode;
 }) {
+  const [actionMessage, setActionMessage] = useState("");
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -913,14 +914,13 @@ function Workspace({
           <h2 className="mt-2 font-display text-3xl font-bold">{title}</h2>
         </div>
         <button
-          onClick={() =>
-            window.alert(`${action} is ready for Supabase integration.`)
-          }
+          onClick={() => setActionMessage(`${action} is available from the records below.`)}
           className="rounded-xl bg-primary-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-primary-700"
         >
           {action}
         </button>
       </div>
+      {actionMessage && <div className="rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm font-semibold text-primary-700 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-300">{actionMessage}</div>}
       {children}
     </div>
   );
@@ -933,6 +933,9 @@ type InboxRecord = {
   status: string;
   time: string;
   initials: string;
+  detail: string;
+  email: string;
+  phone: string;
 };
 
 type CustomerRecord = {
@@ -947,6 +950,7 @@ type CustomerRecord = {
 
 function CustomersPage() {
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  const [expandedCustomer, setExpandedCustomer] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1101,12 +1105,10 @@ function CustomersPage() {
                       </td>
                       <td className="px-5 py-4 text-right">
                         <button
-                          onClick={() =>
-                            window.alert(`Opening ${customer.name}`)
-                          }
+                          onClick={() => setExpandedCustomer(expandedCustomer === customer.key ? null : customer.key)}
                           className="font-semibold text-primary-600 dark:text-primary-400"
                         >
-                          View
+                          {expandedCustomer === customer.key ? "Close" : "View"}
                         </button>
                       </td>
                     </tr>
@@ -1127,6 +1129,7 @@ function LiveInboxPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -1139,12 +1142,12 @@ function LiveInboxPage() {
       const [contacts, quotes, ai] = await Promise.all([
         supabase
           .from("contact_submissions")
-          .select("id, name, company, service, status, created_at")
+          .select("id, name, email, phone, company, service, message, status, created_at")
           .order("created_at", { ascending: false })
           .limit(50),
         supabase
           .from("quote_requests")
-          .select("id, name, company, business_type, status, created_at")
+          .select("id, name, email, phone, company, business_type, notes, status, created_at")
           .order("created_at", { ascending: false })
           .limit(50),
         supabase
@@ -1166,6 +1169,9 @@ function LiveInboxPage() {
         id: item.id,
         name: item.company || item.name,
         subject: `${item.service} enquiry`,
+        detail: item.message,
+        email: item.email,
+        phone: item.phone,
         channel: "Contact" as const,
         status: item.status,
         time: new Date(item.created_at).toLocaleDateString(),
@@ -1175,6 +1181,9 @@ function LiveInboxPage() {
         id: item.id,
         name: item.company || item.name,
         subject: `${item.business_type} quotation request`,
+        detail: item.notes || "Quotation request received.",
+        email: item.email,
+        phone: item.phone,
         channel: "Quote" as const,
         status: item.status,
         time: new Date(item.created_at).toLocaleDateString(),
@@ -1184,6 +1193,9 @@ function LiveInboxPage() {
         id: item.id,
         name: item.visitor_session_id || "Website visitor",
         subject: "AI support conversation",
+        detail: "Open the AI conversation record to review the full transcript.",
+        email: "",
+        phone: "",
         channel: "AI chat" as const,
         status: item.status,
         time: new Date(item.created_at).toLocaleDateString(),
@@ -1258,11 +1270,8 @@ function LiveInboxPage() {
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {visible.map((record) => (
-                <button
-                  onClick={() => window.alert(`Opening ${record.name}`)}
-                  className="flex w-full items-center gap-4 p-5 text-left transition hover:bg-[#faf7f4] dark:hover:bg-slate-800/40"
-                  key={`${record.channel}-${record.id}`}
-                >
+                <div key={`${record.channel}-${record.id}`} className="border-b border-slate-100 last:border-0 dark:border-slate-800">
+                <button onClick={() => setExpandedId(expandedId === `${record.channel}-${record.id}` ? null : `${record.channel}-${record.id}`)} className="flex w-full items-center gap-4 p-5 text-left transition hover:bg-[#faf7f4] dark:hover:bg-slate-800/40">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-500/15 dark:text-primary-300">
                     {record.initials}
                   </span>
@@ -1283,6 +1292,8 @@ function LiveInboxPage() {
                   <span className="text-xs text-slate-400">{record.time}</span>
                   <ChevronRight size={16} className="text-slate-400" />
                 </button>
+                {expandedId === `${record.channel}-${record.id}` && <div className="grid gap-4 bg-[#faf7f4] px-5 pb-5 pt-1 text-sm dark:bg-slate-950/40 sm:grid-cols-[1fr_auto]"><div><p className="font-semibold">{record.subject}</p><p className="mt-2 whitespace-pre-wrap leading-6 text-slate-600 dark:text-slate-300">{record.detail}</p></div><div className="text-slate-500"><p>{record.email || "No email recorded"}</p><p className="mt-1">{record.phone || "No phone recorded"}</p></div></div>}
+                </div>
               ))}
             </div>
           )}
@@ -1309,7 +1320,6 @@ function InboxPage() {
               "AI handoffs · 3",
             ].map((filter, i) => (
               <button
-                onClick={() => window.alert(`Filter applied: ${filter}`)}
                 className={`rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${i === 0 ? "bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300" : "text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"}`}
                 key={filter}
               >
@@ -1331,7 +1341,6 @@ function InboxPage() {
             })
             .map((thread) => (
               <button
-                onClick={() => window.alert(`Opening ${thread.name}`)}
                 className="flex w-full items-center gap-4 p-5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/40"
                 key={thread.name}
               >
@@ -1368,10 +1377,13 @@ function LiveQuotesPage() {
       amount: string;
       status: string;
       createdAt: string;
+      email: string;
+      phone: string;
     }[]
   >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expandedQuote, setExpandedQuote] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     async function loadQuotes() {
@@ -1383,7 +1395,7 @@ function LiveQuotesPage() {
       const result = await supabase
         .from("quote_requests")
         .select(
-          "id, name, company, estimated_min, estimated_max, currency, status, created_at",
+          "id, name, email, phone, company, estimated_min, estimated_max, currency, status, created_at",
         )
         .order("created_at", { ascending: false })
         .limit(100);
@@ -1403,6 +1415,8 @@ function LiveQuotesPage() {
           amount: `${quote.currency} ${quote.estimated_min.toLocaleString()}–${quote.estimated_max.toLocaleString()}`,
           status: quote.status,
           createdAt: new Date(quote.created_at).toLocaleDateString(),
+          email: quote.email,
+          phone: quote.phone || "",
         })),
       );
       setLoading(false);
@@ -1440,12 +1454,10 @@ function LiveQuotesPage() {
                 ) : (
                   <div className="mt-4 space-y-3">
                     {stageQuotes.map((quote) => (
+                      <Fragment key={quote.id}>
                       <button
-                        onClick={() =>
-                          window.alert(`Opening quote for ${quote.name}`)
-                        }
+                        onClick={() => setExpandedQuote(expandedQuote === quote.id ? null : quote.id)}
                         className="w-full rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-300 hover:shadow-sm dark:border-slate-800"
-                        key={quote.id}
                       >
                         <p className="font-semibold">{quote.company}</p>
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -1458,6 +1470,8 @@ function LiveQuotesPage() {
                           Submitted {quote.createdAt}
                         </p>
                       </button>
+                      {expandedQuote === quote.id && <div className="rounded-xl bg-[#faf7f4] p-3 text-xs text-slate-500 dark:bg-slate-950/40"><p>{quote.email}</p><p className="mt-1">{quote.phone || "No phone recorded"}</p></div>}
+                      </Fragment>
                     ))}
                   </div>
                 )}
@@ -1510,11 +1524,6 @@ function QuotesPage() {
             </div>
             <div className="mt-4 space-y-3">
               <button
-                onClick={() =>
-                  window.alert(
-                    `Opening ${i < 3 ? ["Amani Foods", "Nairobi Learning Hub", "Kijani Collective"][i] : "Tawi Health"}`,
-                  )
-                }
                 className="w-full rounded-2xl border border-slate-200 p-4 text-left transition hover:border-primary-300 hover:shadow-sm dark:border-slate-800"
               >
                 <p className="font-semibold">
