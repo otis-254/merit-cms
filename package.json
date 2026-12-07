@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@types/aos": "^3.0.8",
     "@vitejs/plugin-react": "latest",
+    "aos": "^2.3.4",
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
