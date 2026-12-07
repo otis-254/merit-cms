@@ -12,21 +12,26 @@
     font-family: var(--font-jakarta);
   }
   body {
-    @apply m-0 antialiased;
+    @apply m-0 bg-[#f7f5f2] antialiased dark:bg-[#171b1f];
   }
   button {
     @apply cursor-pointer;
   }
 }
+
+.aos-fallback [data-aos] { opacity: 1 !important; transform: none !important; }
+.pull-refresh-indicator {
+  @apply pointer-events-none fixed left-1/2 top-0 z-[60] inline-flex items-center gap-2 rounded-full border border-[#e9e4de] bg-[#fffdfa] px-4 py-2 text-xs font-bold text-secondary-600 shadow-lg transition-[transform,opacity] duration-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200;
+}
 @layer components {
   .card {
-    @apply rounded-3xl border border-slate-200 bg-white shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900;
+    @apply rounded-2xl border border-[#e9e4de] bg-[#fffdfa] shadow-[0_8px_24px_rgb(46_42_38_/_0.05)] transition-colors dark:border-slate-800 dark:bg-slate-900;
   }
   .icon-button {
-    @apply inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-primary-300 hover:text-primary-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-primary-500/60 dark:hover:text-primary-300;
+    @apply inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#e9e4de] bg-[#fffdfa] text-slate-600 transition hover:border-primary-300 hover:text-primary-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-primary-500/60 dark:hover:text-primary-300;
   }
   .nav-item {
-    @apply flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-secondary-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white;
+    @apply flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-500 transition hover:bg-[#f5eee9] hover:text-secondary-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white;
   }
   .nav-item-active {
     @apply bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300;
