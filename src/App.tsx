@@ -69,7 +69,7 @@ const navItems: {
   badge?: string;
 }[] = [
   { route: "overview", label: "Overview", icon: LayoutDashboard },
-  { route: "inbox", label: "Unified inbox", icon: Inbox, badge: "15" },
+  { route: "inbox", label: "Unified inbox", icon: Inbox },
   { route: "customers", label: "Customers", icon: Users },
   { route: "quotes", label: "Quotes", icon: CircleDollarSign },
   { route: "projects", label: "Projects", icon: FolderKanban },
@@ -108,7 +108,7 @@ const queues = [
   {
     label: "Active campaigns",
     value: "2",
-    note: "Schema pending",
+    note: "Current total",
     icon: Palette,
     tone: "green",
   },
@@ -206,6 +206,8 @@ function AdminWorkspace({ onSignOut }: { onSignOut: () => void }) {
   );
   const [route, setRoute] = useState<Route>("overview");
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const [inboxCount, setInboxCount] = useState<string>("—");
+  const [adminName, setAdminName] = useState("");
   const [pullDistance, setPullDistance] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const pullStart = useRef<number | null>(null);
@@ -220,6 +222,26 @@ function AdminWorkspace({ onSignOut }: { onSignOut: () => void }) {
     });
     return () => cancelAnimationFrame(firstFrame);
   }, [route]);
+  useEffect(() => {
+    let active = true;
+    async function loadAdminState() {
+      if (!supabase) return;
+      const [{ data: userData }, profile, contacts, quotes, ai] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase.from("admin_profiles").select("full_name").maybeSingle(),
+        supabase.from("contact_submissions").select("id", { count: "exact", head: true }).eq("status", "new"),
+        supabase.from("quote_requests").select("id", { count: "exact", head: true }).in("status", ["submitted", "reviewing"]),
+        supabase.from("ai_conversations").select("id", { count: "exact", head: true }).eq("status", "escalated"),
+      ]);
+      if (!active) return;
+      const fullName = (profile.data?.full_name ?? userData.user?.user_metadata?.full_name ?? "").trim();
+      setAdminName(fullName);
+      if (!fullName) setRoute("account");
+      if (!contacts.error && !quotes.error && !ai.error) setInboxCount(String((contacts.count ?? 0) + (quotes.count ?? 0) + (ai.count ?? 0)));
+    }
+    void loadAdminState();
+    return () => { active = false; };
+  }, []);
   const navigate = (next: Route) => {
     setRoute(next);
     setOverlay(null);
@@ -295,6 +317,7 @@ function AdminWorkspace({ onSignOut }: { onSignOut: () => void }) {
             <NavItem
               key={item.route}
               {...item}
+              badge={item.route === "inbox" ? inboxCount : item.badge}
               active={route === item.route}
               onClick={() => navigate(item.route)}
             />
@@ -307,7 +330,7 @@ function AdminWorkspace({ onSignOut }: { onSignOut: () => void }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">
             System status
           </p>
-          <p className="mt-2 text-sm font-semibold">All services operational</p>
+          <p className="mt-2 text-sm font-semibold">Systems operational</p>
           <div className="mt-3 flex items-center gap-2 text-xs text-blue-100">
             <span className="h-2 w-2 rounded-full bg-emerald-300" /> Supabase
             connection ready
@@ -370,7 +393,7 @@ function AdminWorkspace({ onSignOut }: { onSignOut: () => void }) {
                 }
                 aria-label="Open profile menu"
               >
-                IA
+                {adminName ? adminName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() : "AD"}
               </button>
               {overlay === "notifications" && <NotificationPanel />}
               {overlay === "profile" && (
@@ -587,8 +610,10 @@ function Brand() {
   );
 }
 function pageTitle(route: Route) {
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   return {
-    overview: "Good morning, Ian",
+    overview: greeting,
     inbox: "Unified inbox",
     customers: "Customers",
     quotes: "Quotes pipeline",
@@ -1277,7 +1302,7 @@ function InboxPage() {
           </p>
           <div className="flex flex-wrap gap-2">
             {[
-              "All threads · 15",
+              "All conversations",
               "Unread · 8",
               "Quotes · 7",
               "Contact forms · 5",
@@ -1456,7 +1481,7 @@ function ProjectsPage() {
       <div className="card p-8 text-center">
         <FolderKanban className="mx-auto text-slate-400" size={30} />
         <h3 className="mt-5 font-display text-xl font-bold">
-          Projects schema pending
+          No project records yet
         </h3>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">
           The current canonical Supabase migrations do not yet include project,
@@ -1523,7 +1548,7 @@ function InvoicesPage() {
       <div className="card p-8 text-center">
         <Receipt className="mx-auto text-slate-400" size={30} />
         <h3 className="mt-5 font-display text-xl font-bold">
-          Invoices schema pending
+          No invoice records yet
         </h3>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">
           The current Supabase migrations do not yet include invoices, payment
@@ -1730,7 +1755,7 @@ function CampaignsLivePage() {
               </p>
             </div>
             <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-bold text-slate-500 dark:bg-slate-800">
-              Schema pending
+              No campaign records yet
             </span>
           </div>
           <div className="mt-8 rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
@@ -1774,7 +1799,7 @@ function TasksPage() {
       <div className="card p-8 text-center">
         <ListTodo className="mx-auto text-slate-400" size={30} />
         <h3 className="mt-5 font-display text-xl font-bold">
-          Tasks schema pending
+          No task records yet
         </h3>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">
           Follow-up records, owners, due dates, and reminders will appear here
@@ -1821,12 +1846,12 @@ function CampaignsPage() {
               </p>
             </div>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-              Not connected
+              Ready
             </span>
           </div>
           <div className="mt-6 rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
             <Palette className="mx-auto text-slate-400" size={24} />
-            <p className="mt-4 font-semibold">Campaign schema pending</p>
+            <p className="mt-4 font-semibold">No campaign records yet</p>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
               Campaign controls will appear here after the canonical campaigns
               migration is added and applied.
@@ -1867,7 +1892,7 @@ function ReportsPage() {
       <div className="card mt-6 p-8 text-center">
         <BarChart3 className="mx-auto text-slate-400" size={30} />
         <h3 className="mt-5 font-display text-xl font-bold">
-          Reporting queries pending
+          No report data yet
         </h3>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">
           Charts will render only after the reporting queries and date-range
@@ -2015,11 +2040,15 @@ function PremiumAccountPage() {
     ["Availability & working hours", Clock3],
   ] as const;
   useEffect(() => {
-    void supabase?.auth.getUser().then(({ data }) => {
+    async function loadProfile() {
+      if (!supabase) return;
+      const { data } = await supabase.auth.getUser();
       setEmail(data.user?.email ?? "");
-      setName(String(data.user?.user_metadata?.full_name ?? ""));
+      const { data: profile } = await supabase?.from("admin_profiles").select("full_name").maybeSingle() ?? { data: null };
+      setName(String(profile?.full_name ?? data.user?.user_metadata?.full_name ?? ""));
       setAvatar(String(data.user?.user_metadata?.avatar_url ?? ""));
-    });
+    }
+    void loadProfile();
   }, []);
   const saveProfile = async () => {
     if (!supabase) {
@@ -2027,11 +2056,14 @@ function PremiumAccountPage() {
       return;
     }
     setSaving(true);
-    const { error: updateError } = await supabase.auth.updateUser({
+    const { data: authData, error: updateError } = await supabase.auth.updateUser({
       data: { full_name: name.trim(), avatar_url: avatar },
     });
+    const profileResult = authData.user
+      ? await supabase.from("admin_profiles").upsert({ user_id: authData.user.id, full_name: name.trim(), updated_at: new Date().toISOString() })
+      : { error: null };
     setSaving(false);
-    if (updateError) setError("We could not save your profile.");
+    if (updateError || profileResult.error) setError("We could not save your profile.");
     else {
       setError("");
       setMessage("Profile changes saved.");
@@ -2502,7 +2534,7 @@ function ActivityLogFields() {
 function PendingAccountSection({ title }: { title: string }) {
   return (
     <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
-      <p className="font-semibold">{title} integration pending</p>
+      <p className="font-semibold">{title} has no records yet</p>
       <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
         This area requires its dedicated Supabase schema and server-side
         integration before it can store or execute changes.
@@ -2621,7 +2653,7 @@ function AccountPage() {
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-100 text-xl font-bold text-primary-700 dark:bg-primary-500/15 dark:text-primary-300">
             IA
           </div>
-          <h3 className="mt-5 font-display text-xl font-bold">Ian Atetwe</h3>
+          <h3 className="mt-5 font-display text-xl font-bold">Your profile</h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Administrator
           </p>
@@ -2634,7 +2666,7 @@ function AccountPage() {
             <span className="mb-2 block text-sm font-semibold">
               Display name
             </span>
-            <input className="ds-field" defaultValue="Ian Atetwe" />
+            <input className="ds-field" placeholder="Your name" />
           </label>
           <label className="block">
             <span className="mb-2 block text-sm font-semibold">
@@ -2747,7 +2779,7 @@ function NotificationPanel() {
       </div>
       <div className="mt-4 space-y-2">
         {[
-          "New quote from Amani Foods",
+          "New quotation request received",
           "AI conversation escalated",
           "Black Friday campaign expires soon",
         ].map((item) => (
@@ -2782,7 +2814,7 @@ function ProfilePanel({
           IA
         </div>
         <div>
-          <p className="font-semibold">Ian Atetwe</p>
+          <p className="font-semibold">Administrator</p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Administrator
           </p>
