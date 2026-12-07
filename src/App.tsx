@@ -408,12 +408,16 @@ function AuthLoading() {
 }
 
 function AuthPage({ onAuthenticated }: { onAuthenticated: () => void }) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => localStorage.getItem("merit-admin-login-email") ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem("merit-admin-theme") as Theme) || "light");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [recovering, setRecovering] = useState(false);
 
   const isValidEmail = (value: string) => /^\S+@\S+\.\S+$/.test(value.trim());
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -434,6 +438,8 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: () => void }) {
       );
       return;
     }
+    if (remember) localStorage.setItem("merit-admin-login-email", normalizedEmail);
+    else localStorage.removeItem("merit-admin-login-email");
     setLoading(true);
     const { error: authError } = await supabase.auth.signInWithPassword({
       email: normalizedEmail,
@@ -447,43 +453,48 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: () => void }) {
     setError("");
     onAuthenticated();
   };
+  const recoverPassword = async () => {
+    const normalizedEmail = email.trim();
+    if (!isValidEmail(normalizedEmail)) { setSubmitted(true); setError("Enter your admin email first to request a reset link."); return; }
+    if (!supabase) { setError("Supabase authentication is not configured for this environment."); return; }
+    setRecovering(true); setError(""); setMessage("");
+    const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, { redirectTo: window.location.origin });
+    setRecovering(false);
+    if (recoveryError) setError("We could not send a reset link. Please try again.");
+    else setMessage("If this admin email exists, a password reset link has been sent.");
+  };
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("merit-admin-theme", theme);
+  }, [theme]);
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-10 dark:bg-slate-950 sm:px-6">
-      <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary-300/20 blur-3xl" />
-      <div className="absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-secondary-500/20 blur-3xl" />
-      <section className="relative grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="hidden bg-secondary-500 p-10 text-white lg:block">
-          <Brand />
-          <div className="mt-24 max-w-sm">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-blue-200">
-              Private workspace
-            </p>
-            <h1 className="mt-4 font-display text-4xl font-bold leading-tight">
-              Keep every opportunity moving.
-            </h1>
-            <p className="mt-5 text-sm leading-7 text-blue-100">
-              Manage enquiries, quotes, campaigns, and customer conversations
-              from one secure place.
-            </p>
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f7f5f2] px-4 py-6 transition-colors dark:bg-[#171b1f] sm:px-6 sm:py-10">
+      <section className="relative grid min-h-[min(760px,calc(100vh-3rem))] w-full max-w-6xl overflow-hidden rounded-[2rem] border border-[#e9e4de] bg-[#fffdfa] shadow-[0_24px_80px_rgb(46_42_38_/_0.14)] dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[0.95fr_1.05fr]">
+        <div data-aos="fade-right" className="relative hidden overflow-hidden bg-secondary-600 p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-12">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgb(229_107_93_/_0.34),transparent_32%),linear-gradient(135deg,#202a33_0%,#131a20_70%)]" />
+          <div className="absolute -bottom-20 -right-14 h-72 w-72 rounded-full border-[34px] border-primary-500/20" />
+          <div className="absolute right-20 top-32 h-36 w-36 rotate-12 rounded-[2rem] border border-white/10 bg-white/[0.04]" />
+          <div className="relative"><Brand /></div>
+          <div className="relative max-w-md">
+            <p className="text-xs font-bold uppercase tracking-[0.24em] text-primary-300">Merit Graphics workspace</p>
+            <h1 className="mt-5 font-display text-4xl font-bold leading-[1.08] xl:text-5xl">Crafting Ideas.<br />Building Brands.</h1>
+            <p className="mt-6 max-w-sm text-sm leading-7 text-slate-300">A focused command centre for enquiries, quotes, customer relationships, and the work that moves every brand forward.</p>
+            <div className="mt-8 space-y-4 text-sm text-slate-200">
+              {["See every opportunity in one place", "Respond faster with shared context", "Keep your brand operations secure"].map((benefit) => <p className="flex items-center gap-3" key={benefit}><span className="h-2 w-2 rounded-full bg-primary-400" />{benefit}</p>)}
+            </div>
           </div>
-          <div className="mt-24 flex items-center gap-2 text-xs text-blue-100">
-            <LockKeyhole size={15} /> Access restricted to Merit administrators
-          </div>
+          <div className="relative flex items-center gap-2 text-xs text-slate-400"><LockKeyhole size={15} className="text-primary-300" /> Restricted to authorised Merit administrators</div>
         </div>
-        <div className="p-6 sm:p-10">
+        <div data-aos="fade-up" className="flex flex-col justify-center p-6 sm:p-10 lg:p-14">
           <div className="lg:hidden">
             <Brand />
           </div>
-          <div className="mx-auto max-w-md lg:pt-6">
-            <p className="mt-10 text-sm font-semibold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-400 lg:mt-0">
-              Welcome back
-            </p>
-            <h2 className="mt-3 font-display text-3xl font-bold">
-              Sign in to Merit Admin
-            </h2>
+          <div className="mx-auto w-full max-w-md">
+            <div className="flex items-center justify-between"><p className="text-sm font-bold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-400">Welcome back</p><button type="button" className="icon-button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle appearance">{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</button></div>
+            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">Sign in to your workspace</h2>
             <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              Use your administrator email and password to continue.
+              Use your secure administrator credentials to continue.
             </p>
             <form onSubmit={submit} noValidate className="mt-8 space-y-5">
               <label className="block">
@@ -502,6 +513,7 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: () => void }) {
                       setError("");
                     }}
                     placeholder="admin@meritgraphics.co.ke"
+                    aria-invalid={submitted && !isValidEmail(email)}
                   />
                 </span>
               </label>
@@ -534,6 +546,7 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: () => void }) {
                   </button>
                 </span>
               </label>
+              <div className="flex items-center justify-between gap-4 text-sm"><label className="flex items-center gap-2 text-slate-500 dark:text-slate-400"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} className="h-4 w-4 accent-primary-600" /> Remember email</label><button type="button" onClick={recoverPassword} disabled={recovering} className="font-semibold text-primary-600 hover:text-primary-700 disabled:opacity-60">{recovering ? "Sending…" : "Forgot password?"}</button></div>
               {error && (
                 <p
                   role="alert"
@@ -542,17 +555,19 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: () => void }) {
                   {error}
                 </p>
               )}
+              {message && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">{message}</p>}
               <button
                 disabled={loading}
                 className="w-full rounded-xl bg-primary-600 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? "Signing in…" : "Sign in securely"}
+                {loading ? "Signing you in…" : "Sign in securely"}
               </button>
             </form>
             <p className="mt-6 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <LockKeyhole size={14} /> Your session stays on this device until
               you sign out.
             </p>
+            <div className="mt-10 flex items-center justify-between border-t border-slate-200 pt-5 text-xs text-slate-400 dark:border-slate-800"><span>© {new Date().getFullYear()} Merit Graphics</span><span className="flex gap-4"><a href="/privacy" className="hover:text-primary-600">Privacy Policy</a><a href="mailto:support@meritgraphics.co.ke" className="hover:text-primary-600">Support</a></span></div>
           </div>
         </div>
       </section>
